@@ -1,0 +1,21 @@
+{
+  "entry": "index.html",
+  "mode": "browser",
+  "observe": "main",
+  "cases": [
+    {
+      "name": "Dispatch request",
+      "steps": [
+        {
+          "action": "fill",
+          "selector": "#order",
+          "value": "B-145"
+        },
+        {
+          "action": "click",
+          "selector": "#send"
+        }
+      ]
+    }
+  ]
+}

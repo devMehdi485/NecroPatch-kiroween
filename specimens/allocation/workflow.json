@@ -1,0 +1,33 @@
+{
+  "entry": "allocate.py",
+  "mode": "cli",
+  "cases": [
+    {
+      "name": "Whole units",
+      "steps": [
+        {
+          "total": 13,
+          "units": 2
+        }
+      ]
+    },
+    {
+      "name": "Negative allocation",
+      "steps": [
+        {
+          "total": -13,
+          "units": 2
+        }
+      ]
+    },
+    {
+      "name": "Fractional units",
+      "steps": [
+        {
+          "total": 13.5,
+          "units": 2
+        }
+      ]
+    }
+  ]
+}

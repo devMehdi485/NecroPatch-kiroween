@@ -1,0 +1,11 @@
+{
+  "name": "necropatch-browser-worker",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "playwright": "1.58.2",
+    "typescript": "5.9.2",
+    "jquery-old": "npm:jquery@1.12.4",
+    "jquery-new": "npm:jquery@3.7.1"
+  }
+}

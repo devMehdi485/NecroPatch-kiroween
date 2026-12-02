@@ -1,0 +1,30 @@
+{
+  "entry": "invoice.php",
+  "mode": "cli",
+  "table": "postings",
+  "database": "ledger.db",
+  "cases": [
+    {
+      "name": "Invoice retry",
+      "steps": [
+        {
+          "invoice": "N-001",
+          "cents": 1250
+        },
+        {
+          "invoice": "N-001",
+          "cents": 1250
+        }
+      ]
+    },
+    {
+      "name": "Credit note",
+      "steps": [
+        {
+          "invoice": "N-002",
+          "cents": -25
+        }
+      ]
+    }
+  ]
+}

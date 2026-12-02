@@ -1,0 +1,11 @@
+.deps/
+.venv/
+.necropatch/
+.necropatch-test-*/
+__pycache__/
+.pytest_cache/
+node_modules/
+web/dist/
+/output/
+/1.md
+*.pyc

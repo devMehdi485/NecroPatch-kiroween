@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "necropatch": {
+      "command": "python",
+      "args": [
+        "-m",
+        "necropatch",
+        "mcp"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}

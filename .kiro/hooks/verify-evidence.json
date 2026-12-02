@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Verify evidence contracts",
+      "description": "Run the workbench regression suite after edits to the engine, adapters or tests.",
+      "trigger": "PostFileSave",
+      "matcher": "(?:necropatch|tests)[/\\\\].*\\.py$",
+      "action": {
+        "type": "command",
+        "command": "python -m pytest -q tests"
+      }
+    }
+  ]
+}
