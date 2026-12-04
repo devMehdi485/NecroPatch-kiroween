@@ -1,4 +1,4 @@
-"""Set NECROPATCH_LIVE=1 to exercise the actual isolated runtimes."""
+"""Live Docker and replay tests."""
 import io,json,os,subprocess,sys,time,zipfile
 from pathlib import Path
 import pytest
@@ -9,7 +9,7 @@ from necropatch.service import Workbench
 
 pytestmark=pytest.mark.skipif(os.environ.get("NECROPATCH_LIVE")!="1",reason="requires prepared Docker runtime images")
 
-@pytest.mark.parametrize("key",["php5","python2","jquery"])
+@pytest.mark.parametrize("key",["php5","python2","jquery","ruby2","php5-service","python2-service"])
 def test_migration_and_export(tmp_path,key):
     client=TestClient(create_app(tmp_path/"db"))
     headers={"X-Necropatch":"workbench"}
@@ -20,8 +20,13 @@ def test_migration_and_export(tmp_path,key):
     run=client.get("/api/runs/"+runid).json();r=run["report"]
     print(key,run["status"],r.get("error"),[(a["verdict"],a.get("changes",[])[:1]) for a in r["attempts"]])
     assert r["verdict"]=="matched",r.get("error") or r["attempts"][-1].get("changes")
-    if key!="jquery":
+    if key in ("php5","python2","php5-service","python2-service"):
         assert r["attempts"][0]["verdict"]=="divergent"
+    if key=="ruby2":
+        assert "File.exist?(" in r["attempts"][-1]["candidate"]["release.rb"]
+        assert [s["output"]["available"] for s in r["baseline"][0]["steps"]]==[True,False]
+    if key.endswith("-service"):
+        assert "@app.post" in r["attempts"][-1]["candidate"]["necropatch_gateway.py"]
     if key=="php5":
         obs=r["attempts"][0]["observations"][0]["steps"][-1]
         assert obs["output"]==r["baseline"][0]["steps"][-1]["output"]

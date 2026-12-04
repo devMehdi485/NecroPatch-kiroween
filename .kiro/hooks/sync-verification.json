@@ -3,7 +3,8 @@
   "hooks": [
     {
       "name": "Reconcile spec task evidence",
-      "trigger": "PostTaskExecution",
+      "trigger": "PostFileSave",
+      "matcher": "(?:[.]kiro[/\\\\]specs[/\\\\]necropatch[/\\\\](?:design|requirements)[.]md|tests[/\\\\].*[.]py)$",
       "action": {
         "type": "agent",
         "prompt": "Compare the completed task with .kiro/specs/necropatch/requirements.md and design.md. Update tasks.md with the actual command, observed outcome, and remaining gaps. Leave tasks unchecked if any required live runtime or external service was not verified."

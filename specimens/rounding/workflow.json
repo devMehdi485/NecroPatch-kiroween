@@ -1,0 +1,27 @@
+{
+  "entry": "credit.py",
+  "contract_notes": "The ledger contract uses decimal ROUND_HALF_UP to whole units for both credits and reversals. It must treat +2.5 as +3 and -2.5 as -3. Non-half amounts round to the nearest unit. The service accepts JSON numbers and returns a JSON integer.",
+  "mode": "cli",
+  "cases": [
+    {
+      "name": "Credit adjustments",
+      "steps": [
+        {
+          "amount": 2.5
+        },
+        {
+          "amount": -2.5
+        },
+        {
+          "amount": 1.6
+        },
+        {
+          "amount": -1.4
+        },
+        {
+          "amount": 0.5
+        }
+      ]
+    }
+  ]
+}

@@ -17,4 +17,17 @@ $env:NECROPATCH_LIVE = '1'
 python -m pytest -q -s --tb=short --basetemp=.necropatch-test-release-02 tests
 ```
 
-The live suite covered CPython 2.7.18 and 3.13.9, PHP 5.6.40 and 8.4.15, and the Playwright Chromium worker with both jQuery versions. A separate online OSV lookup returned four advisories for jQuery 1.12.4. The shipped model integration requires a configured endpoint. A credentialed model call and hook activation inside Kiro IDE remain unverified.
+The original live suite covered CPython 2.7.18 and 3.13.9, PHP 5.6.40 and 8.4.15, and the Playwright Chromium worker with both jQuery versions. A separate online OSV lookup returned four advisories for jQuery 1.12.4.
+
+## Platform upgrade verification
+
+- [x] Verify the registered migration targets from inside Kiro. The IDE called the NecroPatch MCP `providers` tool and returned four same-interface targets and two FastAPI targets.
+
+- [x] Verify both shipped hooks inside Kiro IDE 1.5.49. Editing the live test docstring generated a completed `verify-evidence` event. Editing the design spec in a fresh session generated a completed `sync-verification` event and an evidence update in this task list. Spec synchronization uses matched file saves because Kiro's plain Markdown checklist could change without a post-task event.
+- [x] Build the Ruby and FastAPI workers. The Ruby runtime pair uses slim 2.7.8 and 3.3.8 images. The service worker combines the installed Python 3.13.9 and PHP 8.4.15 images.
+- [x] Query OSV for the order-review graph example. The lockfile resolved jQuery 1.12.4, returned four advisory identifiers and displayed the lookup status as checked.
+- [x] R9. Run `tests/test_model_live.py` with the local Ollama coding model and Docker. Comparison `7f8bf1b5452f4ba6a16a1ce2b81ef3cb` recorded a divergent initial migration and a matched model repair. The ledger's specified decimal policy disambiguated negative ties. The target also matched six inputs withheld from inference. The live test passed in 210.11 seconds.
+- [x] R10. Replay the Ruby release manifest and Python/PHP service targets in Docker. The PHP service detected and repaired a duplicate SQLite posting across repeated HTTP requests. Both service observers verified the published request/response schemas and a 422 response to a missing payload.
+- [x] R11. Drive the one-click demo through Chromium. The three real runs each yielded a matched comparison link, retained on reload. A separate browser check counted four actual OSV nodes, validated an advisory link and followed a business-rule node to its highlighted source line.
+
+The final verification ran in two groups on the same local installation. With `NECROPATCH_LIVE=1`, `python -m pytest -q -s tests/test_live.py tests/test_interfaces.py tests/test_workbench.py tests/test_recovery.py` passed 25 tests in 651.94 seconds. With `NECROPATCH_MODEL_LIVE=1`, `python -m pytest -q -s tests/test_model_live.py` passed the live inference and held-out check in 210.11 seconds. The production UI built with `npm run build --prefix web`.

@@ -3,6 +3,7 @@ from necropatch.providers import RuntimeProvider
 from necropatch.analysis import parser_for
 
 class BrowserProvider(RuntimeProvider):
+    demo = True
     def migrate(self,files,cfg):
         result=dict(files)
         for path,src in files.items():

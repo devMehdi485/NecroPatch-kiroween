@@ -45,6 +45,7 @@ def test_external_adapter_through_all_interfaces(tmp_path):
         assert any(p["id"]=="settlement" for p in mcp("providers",{}))
         independent=tmp_path/"customer-orders";independent.mkdir()
         (independent/"settle.py").write_text("import sys,json\nx=json.load(sys.stdin)\nprint(json.dumps({'net': x['amount'] - x['discount']}))\n",encoding="utf8")
+        (independent/"fees.py").write_text("def waived(amount):\n    if amount < 10:\n        return True\n    return False\n",encoding="utf8")
         project=cli("import-folder",str(independent));pid=project["id"]
         assert mcp("analyze",{"project":pid})["files"][0]["status"]=="parsed"
         workflow={"entry":"settle.py","mode":"cli","cases":[{"name":"Customer credit","steps":[{"amount":1000,"discount":75}]}]}
@@ -53,9 +54,19 @@ def test_external_adapter_through_all_interfaces(tmp_path):
             browser=pw.chromium.launch(headless=True)
             page=browser.new_page(viewport={"width":1400,"height":900})
             page.goto(base);page.get_by_role("heading",name="Migration workbench").wait_for()
-            assert page.get_by_role("button",name="Open specimen").count()==4
+            expected_cards = sum(p["architecture"] == "same-interface" for p in cli("providers"))
+            assert page.get_by_role("button",name="Open specimen").count()==expected_cards
             page.get_by_role("button",name="Repositories",exact=True).click()
             page.get_by_role("button",name="customer-orders",exact=False).click()
+            page.get_by_label("Focus file").select_option("fees.py")
+            graph = page.get_by_role("group",name="Dependency and risk graph")
+            graph.get_by_role("button",name="Rule amount < 10").click()
+            page.get_by_role("button",name="Open source at line 2").click()
+            assert "if amount < 10" in page.locator(".source .highlight").inner_text()
+            page.get_by_role("button",name="Analysis",exact=True).click()
+            page.get_by_label("Focus file").select_option("fees.py")
+            page.get_by_role("button",name="Dead code",exact=True).click()
+            graph.get_by_role("button",name="Dead code waived").wait_for()
             page.get_by_role("button",name="Verification",exact=True).click()
             page.get_by_label("Runtime adapter").select_option("settlement")
             page.get_by_label("Workflow and fixtures").fill(json.dumps(workflow))
@@ -66,6 +77,15 @@ def test_external_adapter_through_all_interfaces(tmp_path):
             page.get_by_role("button",name="Record decision").click()
             page.get_by_text("Independent invoice fixture reviewed.",exact=False).last.wait_for()
             page.reload();page.get_by_role("link",name="Export replay bundle").wait_for()
+            page.get_by_role("button",name="Overview",exact=True).click()
+            page.get_by_role("button",name="Run All 3 Specimens").click()
+            comparisons = page.locator(".demo-results article")
+            for specimen in ("Invoice","Allocation","Checkout"):
+                result = comparisons.filter(has_text=specimen)
+                result.get_by_text("matched",exact=True).wait_for(timeout=180000)
+                assert "/run/" in result.get_by_role("link",name="Inspect comparison").get_attribute("href")
+            page.reload()
+            assert page.locator(".demo-results").get_by_text("matched",exact=True).count() == 3
             browser.close()
         evidence=mcp("evidence",{"run":rid})
         assert evidence["report"]["verdict"]=="matched" and evidence["report"]["baseline"][0]["steps"][0]["output"]=={"net":925}

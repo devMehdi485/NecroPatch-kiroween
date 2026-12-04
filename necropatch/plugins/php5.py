@@ -3,6 +3,7 @@ from necropatch.analysis import parser_for
 from necropatch.providers import RuntimeProvider
 
 class PHPProvider(RuntimeProvider):
+    demo = True
     def migrate(self,files,cfg):
         result=dict(files)
         for path,source in files.items():

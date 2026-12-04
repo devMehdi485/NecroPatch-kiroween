@@ -1,0 +1,17 @@
+{
+  "entry": "release.rb",
+  "mode": "cli",
+  "cases": [
+    {
+      "name": "Release channels",
+      "steps": [
+        {
+          "channel": "stable"
+        },
+        {
+          "channel": "preview"
+        }
+      ]
+    }
+  ]
+}

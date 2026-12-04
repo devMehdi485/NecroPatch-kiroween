@@ -19,9 +19,11 @@ class RuntimeProvider:
     invocation: str
     example: str
     browser: bool=False
+    architecture = "same-interface"
+    demo = False
     def info(self):
         template=ROOT/"specimens"/self.example/"workflow.json"
-        return {"id":self.id,"label":self.label,"legacy":self.legacy,"target":self.target,"browser":self.browser,"example":self.example,"images":self.images,"template":json.loads(template.read_text(encoding="utf8")) if template.is_file() else None}
+        return {"id":self.id,"label":self.label,"legacy":self.legacy,"target":self.target,"browser":self.browser,"example":self.example,"images":self.images,"architecture":self.architecture,"demo":self.demo,"template":json.loads(template.read_text(encoding="utf8")) if template.is_file() else None}
     def specimen(self):
         folder=ROOT/"specimens"/self.example
         files={p.relative_to(folder/"src").as_posix():p.read_text(encoding="utf8") for p in (folder/"src").rglob("*") if p.is_file()}

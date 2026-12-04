@@ -1,0 +1,20 @@
+.demo {display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:clamp(18px,3vw,32px);margin:22px 0 30px;background:linear-gradient(115deg,#19332f,#1c2734 80%);border:1px solid #47625c;border-radius:12px}
+.demo h2 {margin:0 0 8px;font-size:1.45rem}
+.demo p {color:#c0cfcf;line-height:1.5}
+.demo-results {width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.demo-results article {display:grid;justify-items:start;gap:8px;padding:13px;background:#131f25;border:1px solid #3b4c58;border-radius:8px}
+.demo-results a,.graphdetail a {color:var(--mint);font-size:.85rem}
+.graph-fields {display:grid;grid-template-columns:1fr 1.5fr;gap:1rem}
+.riskfilters,.graphdetail {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.riskfilters button {font-size:.8rem;padding:.42rem .65rem}
+.riskfilters button[aria-pressed=true] {background:#33444e;border-color:#9eb9bb}
+.riskfilters i {width:8px;height:8px;border-radius:50%}
+.graphcanvas {background-color:#131b25;background-image:radial-gradient(#324354 .8px,transparent .8px);background-size:16px 16px;border:1px solid var(--line);border-radius:8px;margin:15px 0;overflow:auto}
+.graphcanvas svg {display:block;width:100%;min-width:530px;max-height:365px}
+.graphcanvas text {fill:#e4edf5;font:14px Consolas,monospace}
+.graphcanvas .graph-type {font:10px Inter,sans-serif;fill:#91e8ce;letter-spacing:1px}
+.graphnode {cursor:pointer}
+.graphnode:hover rect,.graphnode:focus rect {stroke-width:3}
+.graphdetail {border-top:1px solid var(--line);margin-top:14px;padding-top:13px}
+.graphdetail strong {font: .88rem Consolas,monospace;overflow-wrap:anywhere;margin-right:auto}
+@media(max-width:700px){.graph-fields{grid-template-columns:1fr;gap:0}.graph-fields label{margin:5px 0}.graphcanvas{max-width:calc(100vw - 84px)}}

@@ -1,0 +1,12 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "Verify the registered migration targets from inside Kiro. Run this item as a spec task, call the NecroPatch MCP `providers` tool, and record the actual number of same-interface and FastAPI targets in this item. Completing this task exercises the post-task hook.": [
+      {
+        "executionId": "907207f2-ef85-421a-b2fc-7026efd478d7",
+        "chatSessionId": "sess_67a522e9-30ef-4ab8-9211-ae844996c509",
+        "timestamp": 1796240552579
+      }
+    ]
+  }
+}

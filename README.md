@@ -20,12 +20,17 @@ docker pull php:5.6.40-cli
 docker pull php:8.4.15-cli
 docker pull python:2.7.18-slim-buster
 docker pull python:3.13.9-slim
+docker pull ruby:2.7.8-slim
+docker pull ruby:3.3.8-slim
 docker build -t necropatch-browser:1.58.2 workers/browser
+docker build -t necropatch-fastapi:1 workers/fastapi
 ```
 
 If your registry mirror is required, use npm’s `--registry` and `--replace-registry-host=always` flags and Docker’s `--build-arg NPM_REGISTRY=...`. Image downloads require network access. Comparison containers run offline and use resolved image IDs. Their input is streamed into a disposable filesystem. No host directory, Docker socket or model key is mounted.
 
 ## First comparison
+
+Choose **Run All 3 Specimens** on Overview to launch the invoice, allocation and checkout comparisons. Each card links to its own result. The **Release** specimen runs Ruby 2.7.8 and 3.3.8 against an existing and a missing release manifest. Its migration changes legacy `File.exists?` calls to `File.exist?`.
 
 Open **Invoice**, choose **Verification**, and run the supplied fixture. Both PHP versions receive the same invoice twice. Inspect attempt 1 for an extra SQLite row despite matching receipts. Attempt 2 applies a numeric coercion repair. Review the raw observations and record a decision. **Export replay bundle** includes the old and candidate sources, every attempted patch, source analysis, fixture, review history and an independent replay entry point.
 
@@ -36,6 +41,16 @@ Open **Invoice**, choose **Verification**, and run the supplied fixture. Both PH
 Import a folder or ZIP, or enter a public GitHub owner/repository and full commit SHA. The workbench stores a read-only text snapshot in SQLite. Supported limits are 16 MiB total, 1 MiB per file and 3,000 text files. Binary files, dependency caches and environment files are outside the text snapshot. A scanner file with an unsupported grammar is inventoried. A parse error marks the file as partial.
 
 Six Tree-sitter grammars cover JavaScript, Java, Python, PHP, Ruby and C#. The graph includes resolved or possible source links and unresolved imports. A dead-code candidate is a lexical heuristic. Review financial, policy and routing predicates against source before recording an interpretation. Exact dependency versions in supported lockfiles are sent to OSV for advisory checks. Results distinguish lookup failure, missing versions and checked packages.
+
+In **Analysis**, select a focus file. Click a graph node to inspect a reference, a branch predicate, a dead-code candidate or an advisory. **Open source** jumps to the recorded location. For OSV findings, select the dependency lockfile and use the **Advisory** filter.
+
+### Choose the migration target
+
+Under **Verification → Runtime adapter**, select either the newer language runtime or **FastAPI + OpenAPI**. The service option wraps a migrated JSON stdin/stdout Python or PHP workflow in an HTTP service. PHP business logic continues to run in PHP 8.4. Each service attempt starts a real FastAPI process, fetches its OpenAPI document, checks the request and response schemas, submits an invalid request expecting HTTP 422, and replays the fixture via `POST /execute`. A request is `{"payload": ...}`. Responses carry the workflow output, exit code and stderr. SQLite observations are checked after each successful HTTP exchange.
+
+The exported attempt contains `necropatch_gateway.py`, the migrated sources and `service-requirements.txt`. From the extracted candidate directory, install those requirements and run `python -m uvicorn necropatch_gateway:app`. The service exposes `/docs` and `/openapi.json` and requires the corresponding target interpreter on the executable path.
+
+Each worker has a wall-clock limit of 180 seconds, including container startup. Set `NECROPATCH_WORKER_TIMEOUT` to a whole number of seconds from 1 to 600 before starting the workbench to change this limit.
 
 Choose an adapter and edit the workflow manifest. Each named case starts with fresh state. Its ordered steps share that state. The entry point is a path in the snapshot.
 
@@ -54,7 +69,11 @@ Kiro reads the stdio server declaration in `.kiro/settings/mcp.json`. Its tools 
 
 `NECROPATCH_HOME` changes the local database directory. Run a single server for each data directory. `NECROPATCH_URL` selects the CLI/MCP server address. Optional model repair requires an explicitly configured chat-completions endpoint, `NECROPATCH_MODEL_URL`, model ID in `NECROPATCH_MODEL`, and optional `NECROPATCH_MODEL_KEY`. A run must also opt in to send the entry source and mismatch observations. Model output can propose candidate source only. Deterministic verification controls the verdict.
 
-## Adding a runtime
+## Reproduce the live model check
+
+Start a local OpenAI-compatible inference server. With Ollama, set `NECROPATCH_MODEL_URL` to `http://127.0.0.1:11434/v1/chat/completions` and `NECROPATCH_MODEL` to an installed model from `ollama list` before starting NecroPatch. Under **Verification**, explicitly enable model repair. Each model proposal gets a new attempt, a source diff and an independent target-runtime verdict. The regression case in `specimens/rounding` exercises half-unit credits and reversals. Run `python -m pytest -q -s tests/test_model_live.py` with `NECROPATCH_MODEL_LIVE=1` to include six additional inputs withheld from the model.
+
+## Install a trusted adapter
 
 Install one trusted Python module under `necropatch/plugins/` exporting a `RuntimeProvider` instance. Declare its ID, label, source/target images, harness, workflow example and optional migration/repair functions. A provider reusing the Python, PHP or browser observer needs no changes to UI, storage, comparison or MCP dispatch. New observation mechanisms can supply a runner image and harness. Imported repositories never supply trusted plugins.
 

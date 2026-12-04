@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 import threading
@@ -39,17 +40,23 @@ def execute(image, invocation, harness, files, config, stop):
     if stop.is_set():raise Unavailable("Cancelled")
     with tempfile.TemporaryFile() as inp,tempfile.TemporaryFile() as out,tempfile.TemporaryFile() as err:
         inp.write(buf.getvalue());inp.seek(0)
+        # Docker startup and image unpacking count toward this wall-clock budget.
+        timeout = max(1, min(600, int(os.environ.get("NECROPATCH_WORKER_TIMEOUT", "180"))))
         proc=subprocess.Popen(cmd,stdin=inp,stdout=out,stderr=err)
-        deadline=time.monotonic()+60
+        deadline=time.monotonic()+timeout
         try:
             while proc.poll() is None:
                 if stop.wait(.12):raise Unavailable("Cancelled")
-                if time.monotonic()>deadline:raise Unavailable("Worker exceeded 60 seconds")
+                if time.monotonic()>deadline:raise Unavailable(f"Worker exceeded {timeout} seconds")
                 if os.fstat(out.fileno()).st_size+os.fstat(err.fileno()).st_size>2_000_000:raise Unavailable("Worker output limit exceeded")
         finally:
             if proc.poll() is None:
+                reason = sys.exception()
                 proc.kill();proc.wait()
-                docker("rm","-f",name)
+                try:
+                    docker("rm","-f",name)
+                except (OSError, subprocess.SubprocessError) as cleanup_error:
+                    raise Unavailable(f"{reason or 'Worker stopped'}. Docker could not confirm cleanup of {name}") from cleanup_error
         out.seek(0);err.seek(0)
         if proc.returncode:raise Unavailable(err.read(4000).decode(errors="replace")[-1500:] or "Worker failed")
         try:

@@ -3,6 +3,7 @@ from necropatch.analysis import parser_for
 from necropatch.providers import RuntimeProvider
 
 class PythonProvider(RuntimeProvider):
+    demo = True
     def migrate(self,files,cfg):
         result=dict(files);parser=parser_for("python")
         for path,source in files.items():

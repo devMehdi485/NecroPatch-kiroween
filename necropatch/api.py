@@ -41,6 +41,13 @@ def create_app(directory=None):
     def specimen(provider:str):
         p=svc.providers[provider];files,cfg=p.specimen()
         return svc.import_project(p.example.title(),files,"specimen",provider=provider,workflow=cfg)
+    @app.post("/api/examples/rounding")
+    def rounding():
+        example = ROOT / "specimens" / "rounding"
+        source = (example / "src/credit.py").read_text(encoding="utf8")
+        workflow = json.loads((example / "workflow.json").read_text(encoding="utf8"))
+        return svc.import_project("Credit rounding", {"credit.py":source}, "model example",
+                                  provider="python2", workflow=workflow)
     @app.post("/api/projects")
     def create(body:dict):return svc.import_project(body.get("name","Imported repository"),body["files"],skipped=body.get("skipped",[]))
     @app.post("/api/projects/{idx}/rules")
