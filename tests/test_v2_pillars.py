@@ -353,6 +353,13 @@ def test_model_answers_are_validated(monkeypatch):
         repair_agents.parse_patch(json.dumps({"rationale": "", "files": [{"path": "new.php", "source": "x"}]}), candidate)
     with pytest.raises(Unavailable):
         repair_agents.parse_patch("not json", candidate)
+    # JSON-mode models (OpenRouter, Ollama) often map paths to sources; the same path checks apply.
+    files, _ = repair_agents.parse_patch(json.dumps({"rationale": "r", "files": {"a.php": "<?php echo 1;"}}), candidate)
+    assert files == {"a.php": "<?php echo 1;"}
+    with pytest.raises(Unavailable):
+        repair_agents.parse_patch(json.dumps({"rationale": "", "files": {"new.php": "x"}}), candidate)
+    with pytest.raises(Unavailable):
+        repair_agents.parse_patch(json.dumps({"rationale": "", "files": ["x"]}), candidate)
     with pytest.raises(ValueError):
         repair_agents.parse_patch(json.dumps({"rationale": "", "files": [{"path": "../a.php", "source": "x"}]}), candidate)
     monkeypatch.setenv("NECROPATCH_MODEL_PROVIDER", "unknown-cloud")
