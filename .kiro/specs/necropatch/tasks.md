@@ -31,3 +31,9 @@ The original live suite covered CPython 2.7.18 and 3.13.9, PHP 5.6.40 and 8.4.15
 - [x] R11. Drive the one-click demo through Chromium. The three real runs each yielded a matched comparison link, retained on reload. A separate browser check counted four actual OSV nodes, validated an advisory link and followed a business-rule node to its highlighted source line.
 
 The final verification ran in two groups on the same local installation. With `NECROPATCH_LIVE=1`, `python -m pytest -q -s tests/test_live.py tests/test_interfaces.py tests/test_workbench.py tests/test_recovery.py` passed 25 tests in 651.94 seconds. With `NECROPATCH_MODEL_LIVE=1`, `python -m pytest -q -s tests/test_model_live.py` passed the live inference and held-out check in 210.11 seconds. The production UI built with `npm run build --prefix web`.
+
+## Submission verification (2026-12-04)
+
+- [x] With `NECROPATCH_LIVE=1`, `python -m pytest -q -s --tb=short tests` passed 25 tests and skipped the optional model test in 298.29 seconds. `npm.cmd run build` succeeded.
+- [x] The header control "Run Full Demo (3 Specimens)" produced three matched runs. In Invoice, attempt 1 recorded one legacy and two candidate SQLite rows behind an identical receipt; attempt 2 recorded one row on each side. The exported bundle replayed with exit code 0.
+- [x] A clean clone with a new virtual environment and empty data directory installed, built, served six adapters and reproduced the Invoice divergence and repair.
