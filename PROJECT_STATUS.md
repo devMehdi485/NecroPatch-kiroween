@@ -1,14 +1,33 @@
-# NecroPatch — état du projet au 3 décembre 2026
+# NecroPatch — état du projet au 4 décembre 2026
 
-Périmètre audité : copie de travail locale, HEAD `2386cfb`, modifications et fichiers non suivis inclus. Échéance communiquée pour Kiroween 2026 : vendredi 4 décembre à 14 h 00 PT / 22 h 00 GMT. Le dépôt ne constitue pas une attestation du règlement du concours.
+Version décrite : branche `main` publiée sur `devMehdi485/NecroPatch-kiroween` (dépôt public, licence MIT), v2 incluse. Échéance communiquée pour Kiroween 2026 : vendredi 4 décembre à 14 h 00 PT / 22 h 00 GMT. Le dépôt ne constitue pas une attestation du règlement du concours.
 
 ## 1. Résumé exécutif
 
-**MVP local fonctionnel, avec six cibles de migration vérifiées.** NecroPatch importe un instantané de sources, l'analyse, exécute des scénarios sur les anciens et nouveaux environnements, conserve les écarts et exporte les éléments nécessaires au rejeu. Sa preuve porte sur les entrées, sorties et effets observés par le scénario choisi.
+**MVP local fonctionnel avec six cibles de migration vérifiées, étendu par six piliers de production (v2).** NecroPatch importe un instantané de sources et l'analyse. Il exécute des scénarios sur l'ancien et le nouvel environnement, conserve les écarts et exporte de quoi les rejouer. Sa preuve porte sur les entrées, sorties et effets observés par le scénario choisi.
 
-**Dernière validation consignée : 26 tests réussis, 0 échec final**, en deux exécutions sur la même installation. Le groupe Docker, navigateur, interfaces et moteur compte 25 tests en 651,94 s. Le test distinct d'inférence locale et de généralisation a réussi en 210,11 s. Le build de production React a abouti. Ces résultats proviennent du [registre de vérification Kiro](.kiro/specs/necropatch/tasks.md) ; la suite complète n'a pas été relancée pour rédiger ce rapport.
+La v2 ajoute six briques, détaillées en section 9 et tracées en R12–R17 dans les specs Kiro :
+- génération et calibration automatiques des fixtures ;
+- migration par vagues topologiques, avec le spécimen multi-fichiers Storefront ;
+- réparation par IA multi-fournisseurs (Claude, OpenAI, Gemini, Ollama, OpenAI-compatible), limitée à trois tentatives vérifiées dans Docker ;
+- ouverture d'une pull request GitHub avec autopsie ;
+- proxy de trafic miroir, avec un seuil de 10 000 requêtes avant bascule ;
+- mode public et kit de déploiement.
 
-| Composant | Constat lors de l'audit |
+**Dernière validation : 57 tests réussis, 0 échec.**
+- **Suite complète** (`NECROPATCH_LIVE=1`) : 56 réussis et 1 ignoré en 307,51 s. Elle couvre les 26 tests d'origine et les 31 tests v2.
+- **Test ignoré, lancé à part avec un vrai modèle** (OpenRouter, `nvidia/nemotron-3-ultra-550b-a55b:free`) : réussi en 104,07 s. La réparation du modèle concorde, y compris sur six montants qu'il n'avait jamais vus.
+- **Build de production React** (`npm.cmd run build`) : réussi.
+
+**Limites principales :**
+- Claude, OpenAI, Gemini, Ollama et GitHub n'ont été testés que contre des serveurs simulés.
+- Aucune instance publique n'est en ligne ; le déploiement fourni tient sur un seul nœud.
+- gVisor et Firecracker n'ont pas été exécutés.
+- Le verdict de parité ne vaut que pour les cas enregistrés.
+
+Le tableau ci-dessous et les chiffres SQLite qui le suivent restent ceux de l'audit initial du 3 décembre (HEAD `2386cfb`).
+
+| Composant | Constat lors de l'audit du 3 décembre |
 |---|---|
 | FastAPI | Connexion refusée sur `127.0.0.1:8765/api/providers`. Le serveur local doit être lancé avant la démonstration. |
 | Frontend React | `web/dist/index.html` et `web/dist/assets/` présents. En production, FastAPI sert ces fichiers. La page d'accueil sur le port 8765 était inaccessible. |
