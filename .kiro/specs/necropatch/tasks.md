@@ -37,3 +37,16 @@ The final verification ran in two groups on the same local installation. With `N
 - [x] With `NECROPATCH_LIVE=1`, `python -m pytest -q -s --tb=short tests` passed 25 tests and skipped the optional model test in 298.29 seconds. `npm.cmd run build` succeeded.
 - [x] The header control "Run Full Demo (3 Specimens)" produced three matched runs. In Invoice, attempt 1 recorded one legacy and two candidate SQLite rows behind an identical receipt; attempt 2 recorded one row on each side. The exported bundle replayed with exit code 0.
 - [x] A clean clone with a new virtual environment and empty data directory installed, built, served six adapters and reproduced the Invoice divergence and repair.
+
+## Production pillars (v2, branch `v2-pillars`)
+
+- [x] R12. `necropatch/fixtures.py` generates and calibrates fixtures. Without a handwritten workflow, calibrated cases ran in Docker: PHP 5.6 → 8.4 kept 6 cases and caught the regression on 4 of them before the recipe repair matched. Python 2.7 → 3.13 kept 3 cases, divergent then matched. Ruby kept 2, Storefront 7 (journey divergent then matched), and jQuery 5 cases. Null and missing-key cases stay optional: PHP 8 warns where PHP 5 is silent, and Python 3 raises a TypeError on `None <= 0`.
+- [x] R13. `necropatch/topology.py` plans leaves-first waves and groups include cycles. The Storefront specimen (five PHP files, one SQLite database with a foreign key, signup → order → refund → refund) ran with the wave strategy. Every stage diverged starting with the runtime-only stage, so the diagnosis named runtime semantics; the recipe repair then matched.
+- [x] R14. `necropatch/repair_agents.py` drives the Claude SDK and the OpenAI, Gemini, Ollama and OpenAI-compatible HTTP APIs, each tested against a local fake server. A live Docker test feeds a PHP `$state == 0` regression the recipe cannot repair to a fake Claude endpoint. The proposed `(float)` coercion was verified as attempt 2. No real provider key was used.
+- [x] R15. `necropatch/github_pr.py` produced the autopsy and drove the full blob → tree → commit → ref → pull → comment sequence against a fake GitHub API. Incomplete, divergent, unpinned and already-delivered runs were refused. The comment carries no screenshots.
+- [x] R16. `necropatch/shadow.py` relayed 10,000 identical requests and only then reported `cutover_ready`. A divergent candidate was flagged while clients kept the legacy answers. Candidate failures were counted, and writes were mirrored only on opt-in. The kit ships inside every export.
+- [x] R17. `necropatch/public.py` and `deploy/` cover public mode. The API tests covered trusted hosts, the 403 upload block, the 429 limit with `Retry-After`, model and PR gates, the `--runtime` flag and the non-loopback bind guard. The `deploy/Dockerfile` image started with uploads refused and the UI served. It reported `degraded` because no Docker socket was mounted. gVisor and Kata were not available on this workstation, and no public instance is operated.
+
+### v2 verification (2026-12-04)
+
+With `NECROPATCH_LIVE=1`, `python -m pytest -q -s --tb=short --basetemp=.necropatch-test-v2/full tests` passed 56 tests and skipped the optional real-model test in 307.51 seconds. The 26 earlier tests and the 31 tests in `tests/test_v2_pillars.py` were included. `npm.cmd run build` (type check and Vite) succeeded.

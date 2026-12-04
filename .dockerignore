@@ -1,0 +1,14 @@
+.git
+.deps
+.venv
+.necropatch
+.necropatch-test-*
+.pytest_cache
+**/__pycache__
+web/node_modules
+web/dist
+output
+1.md
+*.sqlite3*
+.env
+.env.*

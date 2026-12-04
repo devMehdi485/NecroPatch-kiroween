@@ -31,24 +31,34 @@ def folder_payload(folder):
 
 def main():
     ap=argparse.ArgumentParser(prog="necropatch");sub=ap.add_subparsers(dest="cmd",required=True)
-    serve=sub.add_parser("serve");serve.add_argument("--port",type=int,default=8765)
-    for k in ("providers","projects","runs","mcp"):sub.add_parser(k)
+    serve=sub.add_parser("serve");serve.add_argument("--port",type=int,default=8765);serve.add_argument("--host",default="127.0.0.1")
+    for k in ("providers","projects","runs","mcp","health","capabilities"):sub.add_parser(k)
     sub.add_parser("import-folder").add_argument("folder")
     sub.add_parser("specimen").add_argument("provider")
-    for k in ("project","run","cancel"):sub.add_parser(k).add_argument("id")
-    st=sub.add_parser("start");st.add_argument("project");st.add_argument("provider");st.add_argument("workflow",type=Path)
+    for k in ("project","run","cancel","pull-request"):sub.add_parser(k).add_argument("id")
+    st=sub.add_parser("start");st.add_argument("project");st.add_argument("provider");st.add_argument("workflow",type=Path);st.add_argument("--strategy",choices=["single","waves"])
+    fx=sub.add_parser("fixtures");fx.add_argument("project");fx.add_argument("--provider");fx.add_argument("--entry");fx.add_argument("--calibrate",action="store_true")
     ex=sub.add_parser("export");ex.add_argument("id");ex.add_argument("output",type=Path)
-    args=ap.parse_args()
+    sub.add_parser("shadow",add_help=False)
+    args,rest=ap.parse_known_args()
+    if args.cmd=="shadow":
+        from .shadow import main as shadow
+        shadow(rest);return
+    if rest:ap.error("unrecognized arguments: "+" ".join(rest))
     if args.cmd=="serve":
         import uvicorn
         from .api import create_app
-        uvicorn.run(create_app(),host="127.0.0.1",port=args.port);return
+        if args.host not in ("127.0.0.1","localhost","::1") and os.getenv("NECROPATCH_PUBLIC")!="1":
+            sys.exit("Binding beyond loopback requires NECROPATCH_PUBLIC=1 and NECROPATCH_ALLOWED_HOSTS")
+        uvicorn.run(create_app(),host=args.host,port=args.port,proxy_headers=os.getenv("NECROPATCH_TRUST_PROXY")=="1");return
     if args.cmd=="mcp":
         from .mcp import serve_stdio
         serve_stdio();return
     if args.cmd=="export":
         args.output.write_bytes(api("runs/"+args.id+"/export"));return
-    if args.cmd=="start":val=call("runs",{"project":args.project,"provider":args.provider,"workflow":json.loads(args.workflow.read_text(encoding="utf8"))})
+    if args.cmd=="start":val=call("runs",{"project":args.project,"provider":args.provider,"workflow":json.loads(args.workflow.read_text(encoding="utf8")),"strategy":args.strategy})
+    elif args.cmd=="fixtures":val=call("projects/"+args.project+"/fixtures",{"provider":args.provider,"entry":args.entry,"calibrate":args.calibrate})
+    elif args.cmd=="pull-request":val=call("runs/"+args.id+"/pull-request",{})
     elif args.cmd=="import-folder":val=call("projects",folder_payload(args.folder))
     elif args.cmd=="specimen":val=call("specimens/"+args.provider,{})
     elif args.cmd=="project":val=call("projects/"+args.id)

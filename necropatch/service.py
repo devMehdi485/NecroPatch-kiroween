@@ -16,6 +16,8 @@ from .analysis import scan
 from .intake import digest,snapshot
 from .providers import discover
 from .runtime import Unavailable,image_id
+from . import repair_agents
+from .topology import diagnose,plan_waves,staged_candidates
 
 def difference(a,b,path="$"):
     if isinstance(a,dict) and isinstance(b,dict):
@@ -143,12 +145,15 @@ class Workbench:
             obj=dict(row);obj["report"]=json.loads(obj["report"])
             obj["reviews"]=[dict(r) for r in c.execute("SELECT * FROM reviews WHERE run_id=? ORDER BY created",(idx,))]
         return obj
-    def start(self,project,provider,cfg,overrides=None,allow_model=False):
+    def start(self,project,provider,cfg,overrides=None,allow_model=False,strategy=None):
         p=self.project(project);adapter=self.providers[provider];adapter.validate(p["files"],cfg)
         if len(json.dumps(cfg))>256000:raise ValueError("Fixture exceeds 256 KB")
+        if strategy not in (None,"single","waves"):raise ValueError("Strategy must be single or waves")
+        if strategy=="waves" and (adapter.browser or adapter.architecture!="same-interface"):raise ValueError("Wave verification needs a same-interface backend adapter")
         if overrides is not None:overrides=snapshot(overrides)
         idx=uuid.uuid4().hex;stop=threading.Event()
         report={"version":1,"provider":provider,"workflow":cfg,"snapshot":digest(p["files"]),"fixture":digest(cfg),"policy":"exact-json-v1","phase":"queued","attempts":[],"verdict":"insufficient evidence","images":[],"runtime_tags":adapter.images}
+        if strategy=="waves":report["strategy"]="waves"
         with self.lock:
             if len(self.events)>=8:raise ValueError("Worker queue is full")
             with self.db() as c:c.execute("INSERT INTO runs VALUES (?,?,?,?,?)",(idx,project,time.time(),"queued",json.dumps(report)))
@@ -173,14 +178,15 @@ class Workbench:
             require_observations(repeat,cfg,adapter.browser)
             if digest(base)!=digest(repeat):
                 r["instability"]=list(difference(base,repeat));raise Unavailable("Legacy baseline is unstable")
+            if r.get("strategy")=="waves":self._waves(idx,r,adapter,files,cfg,base,stop)
             phase("Generating candidate")
             candidate=adapter.migrate(files,cfg)
             if overrides:candidate.update(overrides)
-            origin="migration"
+            origin="migration";agent={}
             for i in range(4):
                 attempt={"number":i+1,"candidate":candidate,"digest":digest(candidate),"patch":patch_for(files,candidate),"verdict":"insufficient evidence"}
                 attempt["origin"]=origin
-                if origin=="model":attempt["model"]=os.environ["NECROPATCH_MODEL"]
+                if origin=="model":attempt.update(agent)
                 r["attempts"].append(attempt);phase("Comparing candidate "+str(i+1))
                 observed=adapter.observe(r["images"][1],candidate,cfg,True,stop)
                 attempt["observations"]=observed
@@ -195,8 +201,18 @@ class Workbench:
                 origin="recipe"
                 if not fixed and allow_model:
                     phase("Requesting model-assisted repair")
-                    fixed=model_repair(candidate,cfg,changes,adapter,base,observed,r["attempts"])
-                    origin="model"
+                    model=repair_agents.settings()
+                    if model is None:raise Unavailable("Configure NECROPATCH_MODEL_PROVIDER or NECROPATCH_MODEL_URL and NECROPATCH_MODEL for opt-in repair")
+                    try:
+                        if os.getenv("NECROPATCH_MODEL_PROVIDER"):
+                            fixed,rationale=repair_agents.repair(model,files,candidate,cfg,changes,base,observed,r["attempts"],adapter)
+                        else:
+                            fixed,rationale=model_repair(candidate,cfg,changes,adapter,base,observed,r["attempts"]),""
+                    except Exception as e:
+                        # A failed proposal leaves the last verified verdict in place.
+                        if stop.is_set():raise
+                        r["repair_error"]=f"{model.label}: {str(e)[:600]}";break
+                    origin="model";agent={"model":model.model,"model_provider":model.provider,"rationale":rationale}
                 if not fixed or digest(fixed)==digest(candidate):break
                 candidate=snapshot(fixed)
             r["verdict"]=r["attempts"][-1]["verdict"]
@@ -208,6 +224,28 @@ class Workbench:
             self._save(idx,r,"cancelled" if stop.is_set() else "inconclusive")
         finally:
             with self.lock:self.events.pop(idx,None)
+    def _waves(self,idx,r,adapter,files,cfg,base,stop):
+        """Verify the runtime-only stage and each cumulative dependency wave on the target image."""
+        plan=plan_waves(scan(files));r["wave_plan"]=plan;r["waves"]=[]
+        for stage in staged_candidates(adapter,files,cfg,plan):
+            if stop.is_set():raise Unavailable("Cancelled")
+            r["phase"]="Verifying "+stage["stage"].lower();self._save(idx,r)
+            item={"stage":stage["stage"],"files":stage["files"],"digest":digest(stage["candidate"])}
+            try:
+                observed=adapter.observe(r["images"][1],stage["candidate"],cfg,True,stop)
+                require_observations(observed,cfg,adapter.browser)
+                changes=list(difference(base,observed))
+                item.update(verdict="divergent" if changes else "matched",changes=changes[:20])
+            except Unavailable as e:
+                if stop.is_set():raise
+                item.update(verdict="insufficient evidence",error=str(e)[:500])
+            r["waves"].append(item)
+        r["wave_diagnosis"]=diagnose(r["waves"]);self._save(idx,r)
+    def record(self,idx,key,value):
+        """Attach a delivery record (for example a pull request) to a finished run."""
+        run=self.run(idx);report=run["report"];report[key]=value
+        with self.db() as c:c.execute("UPDATE runs SET report=? WHERE id=?",(json.dumps(report),idx))
+        return self.run(idx)
     def cancel(self,idx):
         with self.lock:
             if idx in self.events:self.events[idx].set()
@@ -231,8 +269,10 @@ class Workbench:
             z.writestr(".kiro/specs/migration-plan/design.md","# Comparison design\n\nUse the recorded runtime images, fresh state per case and exact JSON observations. Source snapshot: "+r["snapshot"])
             z.writestr(".kiro/specs/migration-plan/tasks.md","# Review tasks\n\n- [ ] Run the exported replay\n- [ ] Inspect changes and missing evidence\n- [ ] Record a release decision\n")
             z.write(ROOT/"replay.py","replay.py");z.write(ROOT/"requirements.txt","requirements.txt")
-            for name in ["__init__.py","intake.py","analysis.py","providers.py","runtime.py","service.py"]:
+            for name in ["__init__.py","intake.py","analysis.py","providers.py","runtime.py","service.py","topology.py","repair_agents.py","fixtures.py","public.py"]:
                 z.write(ROOT/"necropatch"/name,"necropatch/"+name)
+            from .shadow import kit
+            for name,data in kit(r).items():z.writestr("shadow/"+name,data)
             for path in (ROOT/"necropatch"/"plugins").glob("*.py"):z.write(path,"necropatch/plugins/"+path.name)
             for path in (ROOT/"workers").rglob("*"):
                 if path.is_file():z.write(path,path.relative_to(ROOT).as_posix())

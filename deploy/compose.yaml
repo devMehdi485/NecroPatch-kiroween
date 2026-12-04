@@ -1,0 +1,38 @@
+# Public NecroPatch instance: control plane behind Caddy (automatic HTTPS).
+# Usage on a dedicated VM: NECROPATCH_DOMAIN=necropatch.example.org docker compose -f deploy/compose.yaml up -d
+services:
+  necropatch:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    environment:
+      NECROPATCH_PUBLIC: "1"
+      NECROPATCH_ALLOWED_HOSTS: ${NECROPATCH_DOMAIN:?set NECROPATCH_DOMAIN}
+      NECROPATCH_TRUST_PROXY: "1"
+      # gVisor by default; use kata-fc for Kata Containers on Firecracker micro-VMs.
+      NECROPATCH_DOCKER_RUNTIME: ${NECROPATCH_DOCKER_RUNTIME:-runsc}
+      NECROPATCH_RUNS_PER_HOUR: ${NECROPATCH_RUNS_PER_HOUR:-12}
+    volumes:
+      - necropatch-data:/data
+      # The control plane starts sandbox containers on this host's engine.
+      # Keep this VM dedicated to NecroPatch: socket access is host-level access.
+      - /var/run/docker.sock:/var/run/docker.sock
+    expose:
+      - "8765"
+    restart: unless-stopped
+  caddy:
+    image: caddy:2
+    depends_on:
+      - necropatch
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      NECROPATCH_DOMAIN: ${NECROPATCH_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    restart: unless-stopped
+volumes:
+  necropatch-data: {}
+  caddy-data: {}

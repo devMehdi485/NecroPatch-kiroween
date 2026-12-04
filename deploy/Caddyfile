@@ -1,0 +1,4 @@
+{$NECROPATCH_DOMAIN} {
+	encode gzip
+	reverse_proxy necropatch:8765
+}
