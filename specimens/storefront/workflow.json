@@ -1,0 +1,24 @@
+{
+  "entry": "app.php",
+  "mode": "cli",
+  "database": "store.db",
+  "table": "journal",
+  "cases": [
+    {
+      "name": "Customer journey",
+      "steps": [
+        {"action": "signup", "email": "ada@example.test"},
+        {"action": "order", "email": "ada@example.test", "order": "S-100", "lines": [1250, 250]},
+        {"action": "refund", "order": "S-100"},
+        {"action": "refund", "order": "S-100"}
+      ]
+    },
+    {
+      "name": "Order without account",
+      "steps": [
+        {"action": "order", "email": "ghost@example.test", "order": "S-200", "lines": [999]},
+        {"action": "refund", "order": "S-200"}
+      ]
+    }
+  ]
+}

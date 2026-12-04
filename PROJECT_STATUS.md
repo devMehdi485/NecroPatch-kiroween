@@ -121,3 +121,10 @@ Mesures prises sur ce poste entre 10 h 40 et 11 h 10 UTC, Docker Engine 29.10.1 
 - **Régression.** `NECROPATCH_LIVE=1 python -m pytest -q -s --tb=short tests` : 25 réussis, 1 ignoré (test d'inférence optionnel, `NECROPATCH_MODEL_LIVE` non défini), 298 s. `npm.cmd run build` réussi.
 - **Clone propre.** Clone du commit de remise dans un dossier vide, venv neuf, `pip install -r requirements.txt`, `npm ci`, build, serveur sur un port distinct avec `NECROPATCH_HOME` vide : six adaptateurs listés par `/api/providers`, accueil servi, comparaison Invoice reproduite (`divergent` puis `matched`, 2 puis 1 ligne). Les images Docker n'ont pas été retéléchargées et Kiro n'a pas été rouvert sur ce clone.
 - **Publication.** L'API GitHub anonyme indique le dépôt `devMehdi485/NecroPatch-kiroween` public, licence MIT. Le SHA publié se lit avec `git ls-remote origin refs/heads/main`.
+
+## 9. Piliers de production v2 — branche locale `v2-pillars` (4 décembre 2026)
+
+Six modules ajoutés, tracés en R12–R17 dans `.kiro/specs/necropatch/` : `fixtures.py` (générateur de fixtures calibré), `topology.py` (vagues topologiques, spécimen Storefront), `repair_agents.py` (Claude via SDK officiel, OpenAI, Gemini, Ollama), `github_pr.py` (PR et autopsie), `shadow.py` (proxy de trafic miroir, seuil de 10 000 requêtes), `public.py` et `deploy/` (mode public, limites, runtime durci).
+
+- **Tests.** `NECROPATCH_LIVE=1 python -m pytest -q -s --tb=short tests` : 56 réussis, 1 ignoré (inférence réelle optionnelle), 307,51 s. Cela couvre les 26 tests existants et les 31 de `tests/test_v2_pillars.py`. `npm.cmd run build` réussi.
+- **Limites.** Les fournisseurs de modèles et GitHub ont été testés contre des serveurs locaux simulés, sans clé réelle. Aucune instance publique n'existe, ni domaine ni cloud. Le déploiement est mono-nœud, sans haute disponibilité. gVisor et Kata/Firecracker n'ont pas été exécutés sur ce poste. L'autopsie de PR ne contient pas de captures Playwright. Le badge de parité ne vaut que pour les cas enregistrés.

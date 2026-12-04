@@ -36,7 +36,9 @@ def execute(image, invocation, harness, files, config, stop):
         for path,data in entries.items():
             item=tarfile.TarInfo(path);item.size=len(data);item.mode=0o644
             archive.addfile(item,io.BytesIO(data))
-    cmd=["docker","run","--pull=never","--rm","-i","--init","--name",name,"--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--user","65534:65534","--memory","768m","--cpus","1.5","--pids-limit","150","--shm-size","128m","--tmpfs","/tmp:rw,nosuid,nodev,size=96m,mode=1777","--tmpfs","/work:rw,nosuid,nodev,size=96m,mode=1777","-e","HOME=/tmp","-e","TZ=UTC","-w","/work",image,"sh","-ec","tar xf - && cd src && "+invocation]
+    from .public import docker_runtime
+    isolation=["--runtime",docker_runtime()] if docker_runtime() else []
+    cmd=["docker","run","--pull=never","--rm","-i","--init",*isolation,"--name",name,"--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--user","65534:65534","--memory","768m","--cpus","1.5","--pids-limit","150","--shm-size","128m","--tmpfs","/tmp:rw,nosuid,nodev,size=96m,mode=1777","--tmpfs","/work:rw,nosuid,nodev,size=96m,mode=1777","-e","HOME=/tmp","-e","TZ=UTC","-w","/work",image,"sh","-ec","tar xf - && cd src && "+invocation]
     if stop.is_set():raise Unavailable("Cancelled")
     with tempfile.TemporaryFile() as inp,tempfile.TemporaryFile() as out,tempfile.TemporaryFile() as err:
         inp.write(buf.getvalue());inp.seek(0)

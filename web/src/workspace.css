@@ -106,3 +106,9 @@ h2 {font-size:1.02rem;letter-spacing:-.03em}
 @media(max-width:1000px){.topbar{gap:10px}.topbar nav{padding-left:8px}.health{font-size:0}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.topbar{flex-wrap:wrap;padding:9px 14px}.topbar nav{order:4;width:100%;border:0;padding:0}.brand{margin-right:auto}.launch{font-size:.7rem;padding:7px}.cards{grid-template-columns:1fr}.spec-card{padding:15px}.spec-card h3{margin-top:12px}.intake-actions{margin-left:0;width:100%}.ledgerpair{grid-template-columns:1fr}.ledger+.ledger{border-left:0;border-top:1px solid var(--line)}.kpis>div{padding:10px}.paperhead{align-items:flex-start}.content{padding-top:26px}}
 @media(prefers-reduced-motion:reduce){.health.online i{animation:none}*{scroll-behavior:auto!important}}
+
+/* v2: fixture generator, dependency waves and delivery */
+.generator{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:4px 0 10px}
+.generator .inline{margin:0}
+.wave-diagnosis{margin:0 0 12px;font-weight:600}
+.delivery p{margin:6px 0}
