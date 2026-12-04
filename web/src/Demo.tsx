@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 
+import {createPortal} from "react-dom";
+import {Badge} from "./Evidence";
+
 type Row = { provider: string; title: string; status: string; id?: string; error?: string };
 type Api = (path: string, body?: unknown) => Promise<any>;
 const cache = "necropatch.demo.v1";
@@ -11,7 +14,7 @@ function restore(): Row[] {
   } catch { return []; }
 }
 
-export default function Demo({ api, specimens }: { api: Api; specimens: {id:string,example:string}[] }) {
+export default function Demo({ api, specimens, outlet, onStart }: { outlet:HTMLElement|null;onStart:()=>void;api: Api; specimens: {id:string,example:string}[] }) {
   const [rows, setRows] = useState<Row[]>(restore);
   const [starting, setStarting] = useState(false);
   const lock = useRef(false);
@@ -36,6 +39,7 @@ export default function Demo({ api, specimens }: { api: Api; specimens: {id:stri
     if (lock.current || running) return;
     lock.current = true;
     setStarting(true);
+    onStart();
     const batch = specimens.map(({id,example}) => ({provider:id, title:example[0].toUpperCase()+example.slice(1), status: "Preparing"}));
     setRows(batch);
     const results = await Promise.all(batch.map(async row => {
@@ -49,10 +53,10 @@ export default function Demo({ api, specimens }: { api: Api; specimens: {id:stri
     setStarting(false);
     lock.current = false;
   }
-  return <section className="demo"><div><h2>Live migration demo</h2><p>Replay a payment, split an allocation, and submit a checkout in isolated runtimes.</p></div>
-    <button className="primary" disabled={!specimens.length || starting || running} onClick={start}>{starting ? "Preparing specimens…" : running ? "Comparisons running…" : "Run All "+specimens.length+" Specimens"}</button>
-    {rows.length > 0 && <div className="demo-results" aria-live="polite">{rows.map(row => <article key={row.provider}>
-      <strong>{row.title}</strong><span className={"status " + (row.status === "matched" ? "pass" : "")}>{row.status}</span>
-      {row.id && <a href={"#/run/" + row.id}>Inspect comparison</a>}{row.error && <small>{row.error}</small>}
-    </article>)}</div>}</section>;
+  const label = "Run Full Demo (" + specimens.length + " Specimens)";
+  return <><button className="launch" aria-label={label + " · Run All " + specimens.length + " Specimens"} disabled={!specimens.length||starting||running} onClick={start}>
+    <span aria-hidden="true">▷</span>{starting?"Preparing specimens…":running?"Comparisons running…":label}</button>
+    {outlet && rows.length>0 && createPortal(<div className="demo-results" aria-live="polite">{rows.map(row=><article key={row.provider}>
+      <strong>{row.title}</strong><Badge value={row.status}/>{row.id&&<a href={"#/run/"+row.id}>Inspect comparison ↗</a>}{row.error&&<small>{row.error}</small>}
+    </article>)}</div>,outlet)}</>;
 }

@@ -4,50 +4,67 @@ import "./style.css";
 import Demo from "./Demo";
 import RiskGraph from "./RiskGraph";
 import "./forensics.css";
+import {Badge,Summary,Observations,CodeDiff} from "./Evidence";
+import RunHistory, {type HistoryRun, type HistoryProject} from "./RunHistory";
+import "./workspace.css";
+import {observeRun,trackSubmission} from "./runTiming";
 
 type Obj=Record<string,any>;
 type Provider={id:string,label:string,legacy:string,target:string,example:string,browser:boolean,demo:boolean,architecture:string,images:string[],template?:Obj};
 const j=(v:any)=>JSON.stringify(v,null,2);
-async function api(path:string,body?:any){
-  const res=await fetch("/api/"+path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-Necropatch":"workbench"},body:JSON.stringify(body)});
-  const data=await res.json();if(!res.ok)throw Error(typeof data.detail==="string"?data.detail:j(data));return data;
+async function api(path:string,body?:any, signal?:AbortSignal){
+  const res=await fetch("/api/"+path,body===undefined?{signal}:{method:"POST",headers:{"Content-Type":"application/json","X-Necropatch":"workbench"},body:JSON.stringify(body)});
+  const data=await res.json();if(!res.ok)throw Error(typeof data.detail==="string"?data.detail:j(data));if (path === "runs" && body !== undefined) trackSubmission(data.id);
+  else if (Array.isArray(data) && path.split("?")[0] === "runs") data.forEach(observeRun);
+  else if (path.startsWith("runs/") && data.status) observeRun(data);
+  return data;
 }
 const icons:Record<string,string>={lab:"M3 16h4l3-11 4 15 3-10 2 6h3",folder:"M3 6h7l2 3h9v11H3z",grid:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",runs:"M3 12h4l3-7 4 14 3-7h4",add:"M12 4v16M4 12h16",branch:"M6 4v15M6 15c8 0 12-3 12-11",file:"M6 2h8l4 4v16H6z M14 2v5h4",code:"m8 7-5 5 5 5m8-10 5 5-5 5",play:"m7 4 13 8-13 8z",layers:"m2 8 10-5 10 5-10 5z M2 12l10 5 10-5 M2 16l10 5 10-5",check:"m3 12 6 6L21 5",box:"m2 7 10-5 10 5v10l-10 5-10-5z M2 7l10 5 10-5 M12 12v10"};
 function Icon({name,size=18}:{name:string,size?:number}){return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]||icons.file}/></svg>}
 function go(s:string){location.hash=s}
 function useRoute(){const [r,set]=useState(location.hash.slice(1)||"/");useEffect(()=>{const f=()=>set(location.hash.slice(1)||"/");window.addEventListener("hashchange",f);return()=>window.removeEventListener("hashchange",f)},[]);return r.split("/").filter(Boolean)}
-function Status({v}:{v:string}){return <span className={"status "+(v==="matched"||v==="complete"?"pass":v==="divergent"||v==="inconclusive"?"warn":"")}>{v}</span>}
+const Status=({v}:{v:string})=><Badge value={v}/>;
 function Empty({children}:{children:React.ReactNode}){return <div className="empty">{children}</div>}
 function App(){
- const [providers,P]=useState<Provider[]>([]),[projects,U]=useState<Obj[]>([]),[runs,R]=useState<Obj[]>([]),[error,E]=useState(""),[modal,M]=useState(false),[busy,B]=useState(false);
+ const [providers,P]=useState<Provider[]>([]),[projects,U]=useState<HistoryProject[]>([]),[runs,R]=useState<HistoryRun[]>([]),[error,E]=useState(""),[modal,M]=useState(false),[busy,B]=useState(false);
  const [section,id]=useRoute();
+ const [health,setHealth]=useState("Connecting"),[importKind,setKind]=useState("Folder"),[outlet,setOutlet]=useState<HTMLDivElement|null>(null);
+ function openImport(kind="Folder"){setKind(kind);M(true)}
  const refresh=async()=>{const [p,u,r]=await Promise.all([api("providers"),api("projects"),api("runs")]);P(p);U(u);R(r)};
- useEffect(()=>{refresh().catch(e=>E(e.message))},[section,id]);
+ useEffect(()=>{
+   let live=true,t:number;const controller=new AbortController();
+   async function sync(){try{const [p,u,r]=await Promise.all(["providers","projects","runs"].map(path=>api(path,undefined,controller.signal)));if(live){P(p);U(u);R(r);setHealth("API online")}}catch{if(live)setHealth("API offline")}finally{if(live)t=window.setTimeout(sync,10000)}}
+   sync();return()=>{live=false;controller.abort();clearTimeout(t)}
+ },[section,id]);
  async function example(p:Provider){B(true);try{const proj=await api("specimens/"+p.id,{});await refresh();go("/project/"+proj.id)}catch(e:any){E(e.message)}finally{B(false)}}
  const navigate=(s:string)=>{E("");go(s)};
- return <div className="shell"><aside><a className="brand" href="#/"><span className="brandmark"><Icon name="lab" size={26}/></span>NecroPatch</a><small className="navlabel">WORKBENCH</small>
- {[["grid","Overview","/"],["folder","Repositories","/repositories"],["runs","Run history","/history"]].map(([icon,name,path])=><button key={name} className={"nav "+((!section&&path==="/")||(section==="project"&&path==="/repositories")||(section==="run"&&path==="/history")||("/"+section===path)?"active":"")} onClick={()=>navigate(path)}><Icon name={icon}/>{name}</button>)}
- <div className="local"><i/> Local workspace</div></aside>
- <main><header><span>Workspace <b>/</b> {section==="run"?"Comparison":section==="project"?"Repository":section==="history"?"Run history":section==="repositories"?"Repositories":"Overview"}</span><button className="primary" onClick={()=>M(true)}><Icon name="add"/> Import repository</button></header>
+ const featured=providers.filter(p=>p.demo).sort((a,b)=>["invoice","allocation","checkout"].indexOf(a.example)-["invoice","allocation","checkout"].indexOf(b.example));
+ const extras=providers.filter(p=>!p.demo&&p.architecture!=="service");
+ const captions:Record<string,string>={invoice:"One receipt. Two ledger postings.",allocation:"Integer shares drift after division.",checkout:"A second order behind one confirmation."};
+ return <div className="shell"><header className="topbar"><a className="brand" href="#/"><span className="brandmark"><Icon name="lab" size={22}/></span>NecroPatch</a>
+ <nav aria-label="Workspace">{[["Overview","/"],["Repositories","/repositories"],["Run history","/history"]].map(([name,path])=><button key={name} className={(!section&&path==="/"||path==="/"+section||section==="run"&&path==="/history"||section==="project"&&path==="/repositories")?"selected":""} onClick={()=>navigate(path)}>{name}</button>)}</nav>
+ <span className={"health "+(health==="API online"?"online":"")} role="status"><i/>{health}</span><Demo api={api} specimens={featured} outlet={outlet} onStart={()=>navigate("/")}/></header><main>
  {error&&<div role="alert" className="alert">{error}<button onClick={()=>E("")}>Dismiss</button></div>}
  <div className="content">
- {!section&&<><h1>Migration workbench</h1><p className="subtitle">Inspect legacy code, migrate a workflow, and compare its behavior.</p>
- <div className="metrics">{[[projects.length,"Repositories","folder"],[runs.length,"Verification runs","runs"],[providers.length,"Runtime adapters","layers"]].map(([num,label,icon])=><div className="metric" key={String(label)}><Icon name={String(icon)}/><strong>{num}</strong><span>{label}</span></div>)}</div>
- <Demo api={api} specimens={providers.filter(p=>p.demo)}/>
- <h2>Runnable specimens</h2><div className="cards">{providers.filter(p=>p.architecture!=="service").map((p,i)=><article key={p.id} className={"specimen tone"+i}><div className="specicon"><Icon name={p.browser?"code":"branch"} size={28}/></div><small>{p.legacy} <span>→</span> {p.target}</small><h3>{p.example.charAt(0).toUpperCase()+p.example.slice(1)}</h3><p>{p.label}</p><button disabled={busy} onClick={()=>example(p)}><Icon name="folder"/> Open specimen</button></article>)}</div>
- <section className="panel"><h2>Model-assisted repair</h2><p>Test how a migration rounds credits and reversals. The example starts with model repair switched off.</p>
- <button disabled={busy} onClick={async()=>{B(true);try{const p=await api("examples/rounding",{});go("/project/"+p.id)}catch(e:any){E(e.message)}finally{B(false)}}}>Open credit rounding example</button></section>
- <ProjectList rows={projects.slice(0,5)}/></>}
- {section==="repositories"&&<><h1>Repositories</h1><ProjectList rows={projects} title="Imported snapshots"/></>}
- {section==="history"&&<><h1>Run history</h1><Runs rows={runs} projects={projects}/></>}
+ {!section&&health==="Connecting"&&<Empty>Connecting to the workbench…</Empty>}
+ {!section&&health!=="Connecting"&&<div className="pagetitle"><div><h1>Migration workbench</h1><p className="subtitle">Import a repository or verify a sample migration.</p></div></div>}
+ {!section&&<div ref={setOutlet}/>}
+ {!section&&health!=="Connecting"&&<>
+ <section className="intake"><div className="importsymbol"><Icon name="folder" size={24}/></div><div><h2>Import repository</h2><p>Analyze a local snapshot or a pinned revision.</p></div><div className="intake-actions">{[["Folder","Folder"],["ZIP","ZIP archive"],["Pinned GitHub","GitHub SHA"]].map(([kind,label])=><button key={kind} onClick={()=>openImport(kind)}>{label}<span>↗</span></button>)}</div></section>
+ <div className="sectionhead"><h2>Runnable specimens</h2><small>{featured.length} demo workflows</small></div>
+ <div className="cards">{featured.map((p,i)=><article className={"spec-card specimen-"+i} key={p.id}><div className="spec-top"><span className="specglyph"><Icon name={["layers","branch","code"][i]||"code"} size={24}/></span><span className="langbadge">{p.legacy} → {p.target}</span></div><h3>{p.example}</h3><p>{captions[p.example]||p.label}</p><button disabled={busy} onClick={()=>example(p)}>Open specimen <span aria-hidden="true">↗</span></button></article>)}</div>
+ <RunHistory rows={runs} projects={projects} api={api}/>
+ <section className="more"><h2>Additional workflows</h2>{extras.map(p=><button key={p.id} aria-label={"Open specimen · "+p.label} disabled={busy} onClick={()=>example(p)}>{p.label} ↗</button>)}<button disabled={busy} onClick={async()=>{B(true);try{const p=await api("examples/rounding",{});go("/project/"+p.id)}catch(e:any){E(e.message)}finally{B(false)}}}>Credit rounding · model repair ↗</button></section></>}
+ {section==="repositories"&&<><div className="sectionhead"><h1>Repositories</h1><button onClick={()=>openImport()}>Import repository</button></div><ProjectList rows={projects} title="Imported snapshots"/></>}
+ {section==="history"&&<><h1>Run history</h1><RunHistory title="All comparisons" rows={runs} projects={projects} api={api}/></>}
  {section==="project"&&id&&<Project key={id} id={id} providers={providers} onError={e=>E(e)}/>}
  {section==="run"&&id&&<Run key={id} id={id} onError={e=>E(e)}/>}
- </div></main>{modal&&<Import onClose={()=>M(false)} onDone={async(p)=>{M(false);await refresh();go("/project/"+p.id)}}/>}</div>
+ </div></main>{modal&&<Import initialKind={importKind} onClose={()=>M(false)} onDone={async(p)=>{M(false);await refresh();go("/project/"+p.id)}}/>}</div>
 }
 function ProjectList({rows,title="Recent repositories"}:{rows:Obj[],title?:string}){return <section><h2>{title}</h2>{rows.length?<div className="list">{rows.map(p=><button key={p.id} onClick={()=>go("/project/"+p.id)}><Icon name="folder"/><strong>{p.name}</strong><span>{p.origin}</span><time>{new Date(p.created*1000).toLocaleDateString()}</time></button>)}</div>:<Empty>Import a repository or open a specimen to create your first snapshot.</Empty>}</section>}
 function Runs({rows,projects=[]}:{rows:Obj[],projects?:Obj[]}){return rows.length?<div className="list">{rows.map(r=><button key={r.id} onClick={()=>go("/run/"+r.id)}><Icon name="runs"/><strong>{projects.find(p=>p.id===r.project)?.name||"Comparison"} <code>{r.id.slice(0,8)}</code></strong><Status v={r.status}/><time>{new Date(r.created*1000).toLocaleString()}</time></button>)}</div>:<Empty>No verification runs yet.</Empty>}
-function Import({onClose,onDone}:{onClose:()=>void,onDone:(p:Obj)=>void}){
- const [kind,K]=useState("Folder"),[error,E]=useState(""),[busy,B]=useState(false),[repo,R]=useState(""),[sha,S]=useState("");const input=useRef<HTMLInputElement>(null);
+function Import({onClose,onDone,initialKind}:{initialKind:string;onClose:()=>void,onDone:(p:Obj)=>void}){
+ const [kind,K]=useState(initialKind),[error,E]=useState(""),[busy,B]=useState(false),[repo,R]=useState(""),[sha,S]=useState("");const input=useRef<HTMLInputElement>(null);
  useEffect(()=>{function esc(e:KeyboardEvent){if(e.key==="Escape"&&!busy)onClose()}window.addEventListener("keydown",esc);return()=>window.removeEventListener("keydown",esc)},[busy]);
  async function load(){B(true);E("");try{let p;
  if(kind==="Pinned GitHub")p=await api("import/github",{repo,commit:sha});
@@ -91,9 +108,12 @@ function Run({id,onError}:{id:string,onError:(s:string)=>void}){
  useEffect(()=>{let live=true,t:number;async function poll(){try{const d=await api("runs/"+id);if(!live)return;R(d);if(["running","queued","cancelling"].includes(d.status))t=window.setTimeout(poll,800)}catch(e:any){if(live)onError(e.message)}}poll();return()=>{live=false;clearTimeout(t)}},[id]);
  if(!r)return <Empty>Loading comparison…</Empty>;const rep=r.report,active=["running","queued","cancelling"].includes(r.status),attempt=rep.attempts[idx<0?rep.attempts.length-1:idx];
  async function review(){B(true);try{R(await api("runs/"+id+"/reviews",{disposition:choice,reason}));Y("")}catch(e:any){onError(e.message)}finally{B(false)}}
- return <><button className="back" onClick={()=>go("/project/"+r.project)}>Repository</button><h1>Migration comparison</h1><p className="subtitle"><code>{id.slice(0,12)}</code> · {rep.provider} · {rep.phase}</p><div className="panel"><div className="sectionhead"><h2>Verification result</h2><Status v={active?r.status:rep.verdict}/></div>{rep.error&&<p className="alert">{rep.error}</p>}<p>{rep.workflow.cases.length} fixture cases · {rep.attempts.length} candidate attempts · {rep.policy}</p>{active?<button onClick={()=>api("runs/"+id+"/cancel",{}).catch(e=>onError(e.message))}>Cancel run</button>:<a className="button" href={"/api/runs/"+id+"/export"}>Export replay bundle</a>}</div>
- {attempt&&<section className="panel"><label>Candidate attempt<select value={idx<0?rep.attempts.length-1:idx} onChange={e=>I(Number(e.target.value))}>{rep.attempts.map((a:Obj,i:number)=><option value={i} key={i}>Attempt {i+1} · {a.verdict}</option>)}</select></label>{attempt.origin && <p>Generated by {attempt.origin === "model" ? attempt.model : attempt.origin}.</p>}{(attempt.cases||[]).map((c:Obj)=><p key={c.name}>{c.name} · {c.steps} steps <Status v={c.verdict}/></p>)}{(attempt.changes||[]).map((d:Obj,i:number)=><div className="diff" key={i}><code>{d.path}</code><div><pre>{j(d.before)}</pre><pre>{j(d.after)}</pre></div></div>)}<details><summary>Candidate patch</summary><pre>{attempt.patch||"Source unchanged"}</pre></details><details><summary>Raw observations</summary><div className="columns"><pre>{j(rep.baseline)}</pre><pre>{j(attempt.observations)}</pre></div></details></section>}
- <details className="panel"><summary>Evidence manifest</summary><pre>{j({source:rep.snapshot,fixture:rep.fixture,baseline:rep.baseline_digest,images:rep.images,instability:rep.instability})}</pre></details>
+ return <><button className="back" onClick={()=>go("/project/"+r.project)}>Repository</button><h1>Migration comparison</h1><p className="subtitle"><code>{id.slice(0,12)}</code> · {rep.provider} · {rep.phase}{!active&&<> · Run verdict <Badge value={rep.verdict}/></>}</p><Summary report={rep} attempt={attempt} active={active} id={id} status={r.status}/>
+ {rep.error&&<p className="alert">{rep.error}</p>}{active&&<button onClick={()=>api("runs/"+id+"/cancel",{}).catch(e=>onError(e.message))}>Cancel run</button>}
+ {attempt&&<><div className="sectionhead"><h2>Attempt timeline</h2><small>{rep.workflow.cases.length} fixture cases</small></div><div className="timeline" aria-label="Candidate attempt">{rep.attempts.map((a:Obj,i:number)=><button aria-pressed={a===attempt} key={a.number} onClick={()=>I(i)}><small>Attempt {a.number}</small><span>{a.origin==="recipe"?"Recipe repair":a.origin==="model"?"Model repair":i===0?"Migration":"Revised candidate"}</span><Badge value={a.verdict}/></button>)}</div>
+ <Observations report={rep} attempt={attempt}/><CodeDiff key={"diff"+attempt.number} attempt={attempt} entry={rep.workflow.entry}/>
+ <details className="panel"><summary>Raw observations and differences</summary><pre>{j({baseline:rep.baseline,candidate:attempt.observations,changes:attempt.changes,cases:attempt.cases,model:attempt.model})}</pre></details></>}
+ <details className="panel"><summary>Evidence manifest</summary><pre>{j({policy:rep.policy,source:rep.snapshot,fixture:rep.fixture,baseline:rep.baseline_digest,images:rep.images,instability:rep.instability})}</pre></details>
  {!active&&<section className="panel"><h2>Reviewer decision</h2>{r.reviews.map((x:Obj)=><p key={x.id}><strong>{x.disposition}</strong> · {x.reason}</p>)}<label>Disposition<select value={choice} onChange={e=>C(e.target.value)}>{["investigate","intentional change","preserve"].map(x=><option key={x}>{x}</option>)}</select></label><label>Rationale<input value={reason} onChange={e=>Y(e.target.value)} placeholder="Why is this behavior acceptable or unresolved?"/></label><button disabled={!reason.trim()||busy} onClick={review}>Record decision</button></section>}</>
 }
 createRoot(document.getElementById("root")!).render(<App/>);

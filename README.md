@@ -2,6 +2,17 @@
 
 A local migration workbench for inspecting repositories and testing whether a specific workflow changes during a migration. The browser, CLI and Kiro MCP tools use the same projects and evidence history.
 
+**What it catches, in one example.** A PHP 5.6 invoice script is migrated to PHP 8.4. Replaying the same invoice twice returns an identical receipt on both runtimes, but the idempotency guard relies on `0 == "posted"`, which is true in PHP 5 and false in PHP 8, so the guard no longer fires and the retry writes a second 1,250-cent row to SQLite. NecroPatch runs both versions in offline Docker containers, records the receipt *and* the committed ledger after every step, flags the extra row, applies a targeted repair, re-runs the same fixture and exports the evidence with SHA-256 digests and a standalone replay script.
+
+## Three-minute judge path
+
+After the launch steps below, open <http://127.0.0.1:8765>:
+
+1. Click **Run Full Demo (3 Specimens)** in the header. Invoice (PHP 5.6 → 8.4), Allocation (Python 2.7 → 3.13) and Checkout (jQuery → TypeScript) run in parallel; each card shows its verdict and an **Inspect comparison** link. On a warm machine with the images below, all three finish in about three minutes.
+2. Open the **Invoice** comparison. In **Attempt timeline**, select **Attempt 1 · Migration** (`divergent`). **Observed behavior** opens on `Invoice retry · step 2`: the receipt is identical, but the legacy ledger has **1 row** and the candidate ledger **2 rows** (the extra row is marked ◆). **Source comparison** shows the mechanical `sizeof` → `count` migration.
+3. Select **Attempt 2 · Recipe repair** (`matched`). The same step now shows **1 row on each side**; the side-by-side diff adds the `(float)` coercion that restores the PHP 5 comparison.
+4. Copy the candidate **SHA-256** and click **Export replay bundle (.zip)**. The archive contains the legacy source, every attempt, `workflow.json`, `evidence.json` (digests, Docker image IDs, raw observations), a generated Kiro mini-spec and `replay.py`, which re-runs legacy and the final candidate on the recorded images and exits non-zero on any difference.
+
 ## Launch
 
 Requires Python 3.13, Node.js 22, npm and Docker with Linux containers. Run these commands from the project directory. The web build is served by FastAPI on the loopback interface.
@@ -13,7 +24,7 @@ npm run build --prefix web
 python -m necropatch serve
 ```
 
-Open [the local workbench](http://127.0.0.1:8765). Read-only repository analysis works independently of Docker. For native verification, prepare the runtimes once:
+On Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`. Open [the local workbench](http://127.0.0.1:8765). Read-only repository analysis works independently of Docker. For native verification, prepare the runtimes once:
 
 ```sh
 docker pull php:5.6.40-cli
@@ -30,7 +41,7 @@ If your registry mirror is required, use npm’s `--registry` and `--replace-reg
 
 ## First comparison
 
-Choose **Run All 3 Specimens** on Overview to launch the invoice, allocation and checkout comparisons. Each card links to its own result. The **Release** specimen runs Ruby 2.7.8 and 3.3.8 against an existing and a missing release manifest. Its migration changes legacy `File.exists?` calls to `File.exist?`.
+Choose **Run Full Demo (3 Specimens)** in the header to launch the invoice, allocation and checkout comparisons. Each card links to its own result. The **Release** specimen runs Ruby 2.7.8 and 3.3.8 against an existing and a missing release manifest. Its migration changes legacy `File.exists?` calls to `File.exist?`.
 
 Open **Invoice**, choose **Verification**, and run the supplied fixture. Both PHP versions receive the same invoice twice. Inspect attempt 1 for an extra SQLite row despite matching receipts. Attempt 2 applies a numeric coercion repair. Review the raw observations and record a decision. **Export replay bundle** includes the old and candidate sources, every attempted patch, source analysis, fixture, review history and an independent replay entry point.
 
